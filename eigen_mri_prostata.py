@@ -6,8 +6,8 @@ import matplotlib.pyplot as plt
 # 1. Generarea imaginilor RMN sintetice
 
 def genereaza_imagine(tip, rng):
-    x = np.linspace(-1, 1, 32)
-    y = np.linspace(-1, 1, 32)
+    x = np.linspace(-1, 1, 64)
+    y = np.linspace(-1, 1, 64)
     X, Y = np.meshgrid(x, y)
 
     baza = np.exp(-(X**2 + Y**2) * 3)
