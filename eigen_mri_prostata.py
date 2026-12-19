@@ -1,6 +1,8 @@
 
+
 import numpy as np
 import matplotlib.pyplot as plt
+
 
 # 1. Generarea imaginilor RMN sintetice
 
@@ -12,9 +14,13 @@ def genereaza_imagine(tip, rng):
     baza = np.exp(-(X**2 + Y**2) * 3)
 
     if tip == "benign":
-        zona = np.exp(-((X - 0.2)**2 + (Y + 0.1)**2) * 12)
+        zona = np.exp(
+            -((X - 0.2)**2 + (Y + 0.1)**2) * 12
+        )
     else:
-        zona = np.exp(-((X + 0.25)**2 + (Y - 0.2)**2) * 18)
+        zona = np.exp(
+            -((X + 0.25)**2 + (Y - 0.2)**2) * 18
+        )
 
     imagine = baza + 0.5 * zona
     imagine += rng.normal(0, 0.04, imagine.shape)
@@ -35,70 +41,99 @@ for tip in ["benign", "malign"]:
         etichete.append(tip)
 
 imagini = np.array(imagini)
+etichete = np.array(etichete)
 
 # Transformarea imaginilor in vectori
+
 X = imagini.reshape(len(imagini), -1)
 
-# 3. Aplicarea SVD
 
-media = np.mean(X, axis=0)
-X_centrat = X - media
+# 3. Separarea datelor in antrenare si testare
 
-U, S, VT = np.linalg.svd(X_centrat, full_matrices=False)
+indici_train = np.r_[0:15, 20:35]
+indici_test = np.r_[15:20, 35:40]
 
-# 4. Reducerea dimensionalitatii prin PCA
+X_train = X[indici_train]
+X_test = X[indici_test]
+
+y_train = etichete[indici_train]
+y_test = etichete[indici_test]
+
+
+# 4. Aplicarea SVD pe datele de antrenare
+
+media = np.mean(X_train, axis=0)
+
+X_centrat = X_train - media
+
+U, S, VT = np.linalg.svd(
+    X_centrat, full_matrices=False
+)
+
+
+# 5. Reducerea dimensionalitatii prin PCA
 
 componente = 5
+
 baza = VT[:componente]
 
-date_reduse = X_centrat @ baza.T
+date_train = X_centrat @ baza.T
 
-# 5. Clasificarea imaginilor
+date_test = (X_test - media) @ baza.T
 
-antrenare = 30
-X_train = date_reduse[:antrenare]
-X_test = date_reduse[antrenare:]
 
-y_train = etichete[:antrenare]
-y_test = etichete[antrenare:]
+# 6. Calcularea centrelor categoriilor
 
 centru_benign = np.mean(
-    X_train[:20], axis=0
+    date_train[y_train == "benign"], axis=0
 )
 
 centru_malign = np.mean(
-    X_train[20:], axis=0
+    date_train[y_train == "malign"], axis=0
 )
+
+
+# 7. Clasificarea imaginilor de testare
 
 predictii = []
 
-for imagine in X_test:
-    d_benign = np.linalg.norm(imagine - centru_benign)
-    d_malign = np.linalg.norm(imagine - centru_malign)
+for imagine in date_test:
+
+    d_benign = np.linalg.norm(
+        imagine - centru_benign
+    )
+
+    d_malign = np.linalg.norm(
+        imagine - centru_malign
+    )
 
     if d_benign < d_malign:
         predictii.append("benign")
     else:
         predictii.append("malign")
 
-# 6. Afisarea rezultatelor
+predictii = np.array(predictii)
 
-corecte = sum(
-    predictii[i] == y_test[i]
-    for i in range(len(y_test))
-)
 
-acuratete = corecte / len(y_test) * 100
+# 8. Evaluarea rezultatelor
+
+corecte = np.sum(predictii == y_test)
+
+total = len(y_test)
+
+acuratete = corecte / total * 100
 
 print("CLASIFICAREA IMAGINILOR RMN SINTETICE")
 print("------------------------------------")
-print("Numar imagini:", len(imagini))
+print("Numar total de imagini:", len(imagini))
+print("Imagini pentru antrenare:", len(X_train))
+print("Imagini pentru testare:", total)
 print("Componente PCA:", componente)
-print("Imagini testate:", len(y_test))
 print("Clasificari corecte:", corecte)
 print("Acuratete:", round(acuratete, 2), "%")
 
-# 7. Reprezentarea grafica
+
+# 9. Reprezentarea grafica
 
 fig, axe = plt.subplots(1, 3, figsize=(12, 4))
 
@@ -111,14 +146,16 @@ axe[1].set_title("Imagine sintetica malign")
 axe[2].bar(
     ["Benign", "Malign"],
     [
-        predictii.count("benign"),
-        predictii.count("malign")
+        np.sum(predictii == "benign"),
+        np.sum(predictii == "malign")
     ]
 )
-axe[2].set_title("Rezultatul clasificarii")
 
-for ax in axe:
-    ax.axis("off") if ax != axe[2] else None
+axe[2].set_title("Rezultatul clasificarii")
+axe[2].set_ylabel("Numar de imagini")
+
+for ax in axe[:2]:
+    ax.axis("off")
 
 plt.tight_layout()
 plt.show()
